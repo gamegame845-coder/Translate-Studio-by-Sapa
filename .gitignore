@@ -1,0 +1,6 @@
+.env
+server.pid
+server.err.log
+server.out.log
+server3100.err.log
+server3100.out.log

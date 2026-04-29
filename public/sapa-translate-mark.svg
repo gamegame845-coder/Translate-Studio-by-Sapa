@@ -1,0 +1,28 @@
+<svg width="160" height="160" viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="paint0_linear" x1="28" y1="80" x2="132" y2="80" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#72EAFF"/>
+      <stop offset="0.52" stop-color="#46B6FF"/>
+      <stop offset="1" stop-color="#5D6BFF"/>
+    </linearGradient>
+    <linearGradient id="paint1_linear" x1="49" y1="80" x2="111" y2="80" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D6F9FF"/>
+      <stop offset="1" stop-color="#82CDFF"/>
+    </linearGradient>
+    <filter id="filter0_f" x="18" y="18" width="124" height="124" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+      <feGaussianBlur stdDeviation="7" result="effect1_foregroundBlur"/>
+    </filter>
+  </defs>
+  <g filter="url(#filter0_f)" opacity="0.35">
+    <path d="M36 86.5C36 57.5051 59.5051 34 88.5 34H112C114.209 34 116 35.7909 116 38V61.5C116 90.4949 92.4949 114 63.5 114H40C37.7909 114 36 112.209 36 110V86.5Z" stroke="url(#paint0_linear)" stroke-width="8"/>
+  </g>
+  <path d="M32 84C32 55.2812 55.2812 32 84 32H114C116.209 32 118 33.7909 118 36V66C118 94.7188 94.7188 118 66 118H36C33.7909 118 32 116.209 32 114V84Z" stroke="url(#paint0_linear)" stroke-width="7"/>
+  <path d="M49 80L66 63L80 77L110 47" stroke="url(#paint1_linear)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M96.5 47H110V60.5" stroke="url(#paint1_linear)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="48" cy="80" r="4.5" fill="#D8F9FF"/>
+  <circle cx="66" cy="63" r="4.5" fill="#BFF1FF"/>
+  <circle cx="80" cy="77" r="4.5" fill="#A9DEFF"/>
+  <circle cx="110" cy="47" r="4.5" fill="#8ABFFF"/>
+</svg>

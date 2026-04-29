@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Translate Studio by Sapa</title>
+    <meta
+      name="description"
+      content="문맥과 상황에 맞는 번역을 추천하는 AI 번역 스튜디오, Translate Studio by Sapa."
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="Translate Studio by Sapa">
+          <span class="brand-mark">
+            <img src="/sapa-translate-mark.svg" alt="" />
+          </span>
+          <span class="brand-copy">
+            <strong>Translate Studio by Sapa</strong>
+          </span>
+        </a>
+
+        <div class="topbar-status">
+          <span class="status-badge" id="mode-indicator">Demo Mode</span>
+        </div>
+      </header>
+
+      <main class="main-shell" id="top">
+        <section class="translator-board" id="workspace">
+          <form class="translator-panel source-panel" id="translation-form">
+            <input type="hidden" name="sampleId" value="" />
+
+            <div class="panel-header">
+              <div class="language-head">
+                <strong>언어 자동 감지</strong>
+                <small id="detected-language">입력 언어를 자동으로 감지합니다.</small>
+              </div>
+              <button class="ghost-icon" id="clear-button" type="button" aria-label="입력 지우기">
+                ×
+              </button>
+            </div>
+
+            <label class="field compact-field">
+              <span>상황 및 조건</span>
+              <textarea
+                name="conditions"
+                rows="2"
+                placeholder="반영할 상황이나 조건을 입력해 주세요."
+              ></textarea>
+            </label>
+
+            <label class="field source-field">
+              <span class="sr-only">번역할 문장</span>
+              <textarea
+                name="text"
+                rows="10"
+                maxlength="3000"
+                placeholder="번역할 내용을 입력해 주세요."
+              ></textarea>
+            </label>
+
+            <div class="panel-footer">
+              <div class="panel-actions">
+                <span class="char-count" id="char-count">0 / 3000</span>
+                <button class="translate-button" type="submit">번역하기</button>
+              </div>
+            </div>
+          </form>
+
+          <section class="translator-panel result-panel" aria-live="polite">
+            <div class="panel-header result-header">
+              <label class="target-language">
+                <span>번역 언어</span>
+                <select name="targetLanguage" form="translation-form">
+                  <option>English</option>
+                  <option>Korean</option>
+                  <option>Japanese</option>
+                </select>
+              </label>
+
+              <fieldset class="tone-switch">
+                <legend class="sr-only">분위기 선택</legend>
+                <div class="tone-track" id="tone-track" data-tone="polite">
+                  <label class="tone-chip">
+                    <input type="radio" name="tone" value="friendly" form="translation-form" />
+                    <span>친근하게</span>
+                  </label>
+                  <label class="tone-chip">
+                    <input
+                      type="radio"
+                      name="tone"
+                      value="polite"
+                      form="translation-form"
+                      checked
+                    />
+                    <span>정중하게</span>
+                  </label>
+                  <label class="tone-chip">
+                    <input type="radio" name="tone" value="natural" form="translation-form" />
+                    <span>자연스럽게</span>
+                  </label>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="result-intro">
+              <h2 id="result-title">번역 결과</h2>
+              <p id="result-status">문장을 입력하면 결과가 여기에서 표시됩니다.</p>
+            </div>
+            <div class="result-stage" id="result-stage"></div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script src="/script.js"></script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "translate-studio-by-sapa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Future-ready AI translation experience with context-aware recommendation paths.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  }
+}
