@@ -4,6 +4,7 @@
   "private": true,
   "description": "Future-ready AI translation experience with context-aware recommendation paths.",
   "scripts": {
+    "bot": "node discord-bot.js",
     "start": "node server.js",
     "dev": "node --watch server.js"
   }

@@ -4,3 +4,7 @@ server.err.log
 server.out.log
 server3100.err.log
 server3100.out.log
+discord-bot.pid
+discord-bot-watchdog.pid
+discord-bot.err.log
+discord-bot.out.log

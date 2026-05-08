@@ -1,0 +1,29 @@
+<svg width="160" height="160" viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sapaOuter" x1="34" y1="76" x2="126" y2="76" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#72EAFF"/>
+      <stop offset="0.52" stop-color="#46B6FF"/>
+      <stop offset="1" stop-color="#5D6BFF"/>
+    </linearGradient>
+    <linearGradient id="sapaInner" x1="57" y1="78" x2="103" y2="78" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D6F9FF"/>
+      <stop offset="1" stop-color="#82CDFF"/>
+    </linearGradient>
+    <filter id="sapaGlow" x="26" y="23" width="108" height="108" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+      <feGaussianBlur stdDeviation="5" result="effect1_foregroundBlur"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#sapaGlow)" opacity="0.28">
+    <path d="M41 57C41 44.297 51.297 34 64 34H96C108.703 34 119 44.297 119 57V76C119 88.703 108.703 99 96 99H84L62 119V99C50.402 99 41 89.598 41 78V57Z" stroke="url(#sapaOuter)" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+
+  <path d="M38 56C38 42.745 48.745 32 62 32H98C111.255 32 122 42.745 122 56V77C122 90.255 111.255 101 98 101H84L62 121V101C48.745 101 38 90.255 38 77V56Z" stroke="url(#sapaOuter)" stroke-width="7" stroke-linejoin="round"/>
+
+  <path d="M62 60H98" stroke="url(#sapaInner)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M89 50L100 60L89 70" stroke="url(#sapaInner)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M98 73H62" stroke="url(#sapaOuter)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M71 63L60 73L71 83" stroke="url(#sapaOuter)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
