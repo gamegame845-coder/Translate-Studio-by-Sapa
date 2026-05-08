@@ -276,13 +276,18 @@ async function handleReactionAdd(reaction) {
     return;
   }
 
-  const authorMember = await resolveMessageAuthorMember(message);
+  const messageWithGuildId = {
+    ...message,
+    guild_id: message.guild_id || reaction.guild_id
+  };
+
+  const authorMember = await resolveMessageAuthorMember(messageWithGuildId);
 
   if (!authorMember || memberHasWatchedRole(authorMember)) {
     return;
   }
 
-  const content = normalizeDiscordText(message.content);
+  const content = normalizeDiscordText(messageWithGuildId.content);
 
   if (!content || !hasTranslatableContent(content) || isSameLanguageTarget(content, target)) {
     return;
@@ -296,7 +301,7 @@ async function handleReactionAdd(reaction) {
     return;
   }
 
-  await sendTranslationReply(message, translation);
+  await sendTranslationReply(messageWithGuildId, translation);
 }
 
 function shouldTranslateReaction(reaction, target) {
@@ -350,18 +355,18 @@ function reactionEmojiMatches(emoji) {
 }
 
 async function resolveMessageAuthorMember(message) {
-  if (message.member) {
+  if (Array.isArray(message?.member?.roles)) {
     return message.member;
   }
 
   if (!message.guild_id || !message.author?.id) {
-    return null;
+    return message.member || null;
   }
 
   try {
     return await discordRequest(`/guilds/${message.guild_id}/members/${message.author.id}`);
   } catch (error) {
-    return null;
+    return message.member || null;
   }
 }
 
