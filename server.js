@@ -8,6 +8,10 @@ loadEnvFile();
 const PORT = Number(process.env.PORT || 3000);
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
 const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-5.4-mini";
+const DEEPL_API_KEY = process.env.DEEPL_API_KEY || "";
+const DEEPL_API_BASE_URL = stripTrailingSlash(
+  process.env.DEEPL_API_BASE_URL || inferDeepLApiBaseUrl(DEEPL_API_KEY)
+);
 const publicDir = path.join(__dirname, "public");
 const pidFile = path.join(__dirname, "server.pid");
 
@@ -17,7 +21,10 @@ const mimeTypes = {
   ".ico": "image/x-icon",
   ".js": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml; charset=utf-8"
+  ".png": "image/png",
+  ".svg": "image/svg+xml; charset=utf-8",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2"
 };
 
 const sampleTranslations = buildSampleTranslations();
@@ -29,7 +36,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && requestUrl.pathname === "/api/translate") {
       const body = await readJsonBody(req);
       const payload = normalizePayload(body);
-      const responsePayload = OPENAI_API_KEY
+      const responsePayload = OPENAI_API_KEY || DEEPL_API_KEY
         ? await requestLiveTranslation(payload)
         : buildDemoResponse(payload);
 
@@ -54,8 +61,8 @@ server.listen(PORT, () => {
   writePidFile();
   console.log(`Translate Studio by Sapa running at http://localhost:${PORT}`);
 
-  if (!OPENAI_API_KEY) {
-    console.log("OPENAI_API_KEY is not set. The app will use curated demo responses.");
+  if (!OPENAI_API_KEY && !DEEPL_API_KEY) {
+    console.log("OPENAI_API_KEY and DEEPL_API_KEY are not set. The app will use curated demo responses.");
   }
 });
 
@@ -89,7 +96,7 @@ function loadEnvFile() {
     const key = line.slice(0, separatorIndex).trim();
     const value = stripWrappingQuotes(line.slice(separatorIndex + 1).trim());
 
-    if (key && !process.env[key]) {
+    if (key) {
       process.env[key] = value;
     }
   }
@@ -104,6 +111,34 @@ function stripWrappingQuotes(value) {
   }
 
   return value;
+}
+
+function stripTrailingSlash(value) {
+  return String(value || "").replace(/\/+$/, "");
+}
+
+function inferDeepLApiBaseUrl(apiKey) {
+  if (!apiKey) {
+    return "";
+  }
+
+  return apiKey.endsWith(":fx")
+    ? "https://api-free.deepl.com"
+    : "https://api.deepl.com";
+}
+
+function buildDeepLTranslateUrl(baseUrl) {
+  const normalized = stripTrailingSlash(baseUrl);
+
+  if (normalized.endsWith("/v2/translate")) {
+    return normalized;
+  }
+
+  if (normalized.endsWith("/v2")) {
+    return `${normalized}/translate`;
+  }
+
+  return `${normalized}/v2/translate`;
 }
 
 function writePidFile() {
@@ -255,6 +290,18 @@ function serveStaticAsset(pathname, res) {
 }
 
 async function requestLiveTranslation(payload) {
+  const fallbackErrors = [];
+
+  if (!OPENAI_API_KEY && DEEPL_API_KEY) {
+    try {
+      return await requestDeepLTranslation(payload);
+    } catch (error) {
+      fallbackErrors.push(`DeepL: ${error.message || error}`);
+      console.error(`Live translation failed: ${fallbackErrors.join(" | ")}`);
+      return buildLiveFallbackResponse(payload);
+    }
+  }
+
   try {
     const schema = {
       type: "object",
@@ -308,6 +355,8 @@ async function requestLiveTranslation(payload) {
       "The only allowed differences between options are tone, rhythm, and level of formality.",
       "Keep each translation fully in the target language.",
       "Before finalizing, verify that each option keeps the same meaning as the source sentence.",
+      "Only options[].translation may be written in the target language.",
+      "Every other field is UI copy and MUST be written in Korean regardless of the target language.",
       "Write headline, summary, caution, bestFor, tone, and rationale in Korean for the UI.",
       "Mark exactly one option as recommended=true."
     ].join(" ");
@@ -317,6 +366,7 @@ async function requestLiveTranslation(payload) {
       `Target language: ${payload.targetLanguage}`,
       `Preferred tone: ${toneGuide[payload.tone] || payload.tone}`,
       `Requested conditions: ${payload.conditions || "없음"}`,
+      "UI copy language: Korean. Do not translate UI copy into the target language.",
       "",
       "Translate this text exactly in meaning, naturally in phrasing:",
       payload.text
@@ -356,18 +406,27 @@ async function requestLiveTranslation(payload) {
 
     const responseText = extractResponseText(responseData);
     const parsed = JSON.parse(responseText);
+    const normalized = normalizeLiveUiCopy(payload, parsed);
 
     return {
       mode: "live",
+      provider: "openai",
       notice: "실시간 AI 번역 결과입니다.",
-      ...parsed
+      ...normalized
     };
   } catch (error) {
-    return {
-      ...buildDemoResponse(payload),
-      mode: "demo",
-      notice: "AI 연결에 실패하여 데모 추천 결과로 전환했습니다."
-    };
+    fallbackErrors.push(`OpenAI: ${error.message || error}`);
+
+    if (DEEPL_API_KEY) {
+      try {
+        return await requestDeepLTranslation(payload);
+      } catch (deeplError) {
+        fallbackErrors.push(`DeepL: ${deeplError.message || deeplError}`);
+      }
+    }
+
+    console.error(`Live translation failed: ${fallbackErrors.join(" | ")}`);
+    return buildLiveFallbackResponse(payload);
   }
 }
 
@@ -395,6 +454,215 @@ function extractResponseText(responseData) {
   }
 
   return textParts.join("\n").trim();
+}
+
+function normalizeLiveUiCopy(payload, parsed) {
+  const options = Array.isArray(parsed.options) ? parsed.options : [];
+  const normalizedOptions = options
+    .slice(0, 3)
+    .filter((option) => option && option.translation)
+    .map((option, index) => {
+      const fallback = getOptionUiFallback(index);
+
+      return {
+        label: option.label || `Option ${index + 1}`,
+        translation: option.translation,
+        bestFor: koreanOr(option.bestFor, fallback.bestFor),
+        tone: koreanOr(option.tone, fallback.tone),
+        rationale: koreanOr(option.rationale, fallback.rationale),
+        recommended: Boolean(option.recommended)
+      };
+    });
+
+  if (normalizedOptions.length && !normalizedOptions.some((option) => option.recommended)) {
+    normalizedOptions[0].recommended = true;
+  }
+
+  const targetLanguage = getLanguageDisplayName(payload.targetLanguage);
+
+  return {
+    headline: koreanOr(parsed.headline, `${targetLanguage} 번역 결과`),
+    summary: koreanOr(
+      parsed.summary,
+      `번역할 내용만 ${targetLanguage}로 변환했고, 안내 문구는 한국어로 정리했습니다.`
+    ),
+    caution: koreanOr(parsed.caution, buildKoreanCaution(payload)),
+    options: normalizedOptions
+  };
+}
+
+function koreanOr(value, fallback) {
+  const text = String(value || "").trim();
+  return hasHangul(text) ? text : fallback;
+}
+
+function hasHangul(value) {
+  return /[가-힣]/.test(String(value || ""));
+}
+
+function getOptionUiFallback(index) {
+  const fallbacks = [
+    {
+      bestFor: "가장 무난하게 사용할 수 있는 기본 번역",
+      tone: "정중하고 자연스러운 문체",
+      rationale: "원문의 의미를 유지하면서 목표 언어에서 자연스럽게 읽히도록 정리했습니다."
+    },
+    {
+      bestFor: "조금 더 간결하게 전달해야 하는 상황",
+      tone: "간결하고 선명한 문체",
+      rationale: "핵심 의미는 유지하고 문장 흐름을 더 짧게 다듬은 표현입니다."
+    },
+    {
+      bestFor: "상대에게 더 부드럽게 읽히는 표현이 필요한 상황",
+      tone: "자연스럽고 부드러운 문체",
+      rationale: "번역투를 줄이고 실제 대화나 글에서 쓰기 편한 흐름으로 정리했습니다."
+    }
+  ];
+
+  return fallbacks[index] || fallbacks[0];
+}
+
+function buildKoreanCaution(payload) {
+  return payload.conditions
+    ? `입력한 조건 "${payload.conditions}"을 참고했습니다.`
+    : "상황과 조건을 더 구체적으로 입력하면 표현 조정이 더 쉬워집니다.";
+}
+
+function getLanguageDisplayName(language) {
+  const labels = {
+    Korean: "한국어",
+    English: "영어",
+    Japanese: "일본어",
+    Auto: "목표 언어"
+  };
+
+  return labels[language] || language || labels.Auto;
+}
+
+async function requestDeepLTranslation(payload) {
+  if (!DEEPL_API_KEY || !DEEPL_API_BASE_URL) {
+    throw new Error("DeepL API key is not configured.");
+  }
+
+  const params = new URLSearchParams();
+  params.set("text", payload.text);
+  params.set("target_lang", normalizeDeepLLanguage(payload.targetLanguage, "target"));
+
+  const sourceLanguage = normalizeDeepLLanguage(payload.sourceLanguage, "source");
+  if (sourceLanguage) {
+    params.set("source_lang", sourceLanguage);
+  }
+
+  const context = buildDeepLContext(payload);
+  if (context) {
+    params.set("context", context);
+  }
+
+  const apiResponse = await fetch(buildDeepLTranslateUrl(DEEPL_API_BASE_URL), {
+    method: "POST",
+    headers: {
+      Authorization: `DeepL-Auth-Key ${DEEPL_API_KEY}`,
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: params.toString()
+  });
+
+  const responseData = await apiResponse.json().catch(() => ({}));
+
+  if (!apiResponse.ok) {
+    const message = responseData && responseData.message
+      ? responseData.message
+      : "DeepL API 요청에 실패했습니다.";
+    throw new Error(message);
+  }
+
+  const translation = responseData &&
+    Array.isArray(responseData.translations) &&
+    responseData.translations[0] &&
+    responseData.translations[0].text;
+
+  if (!translation) {
+    throw new Error("DeepL 응답에서 번역 결과를 찾지 못했습니다.");
+  }
+
+  return buildDeepLResponse(payload, translation);
+}
+
+function normalizeDeepLLanguage(language, mode) {
+  const value = String(language || "").toLowerCase();
+
+  if (!value || value === "auto") {
+    return "";
+  }
+
+  if (value.includes("korean")) {
+    return "KO";
+  }
+
+  if (value.includes("japanese")) {
+    return "JA";
+  }
+
+  if (value.includes("english")) {
+    return mode === "target" ? "EN-US" : "EN";
+  }
+
+  return mode === "target" ? "EN-US" : "";
+}
+
+function buildDeepLContext(payload) {
+  const parts = [];
+
+  if (payload.tone) {
+    parts.push(`Preferred tone: ${getToneLabel(payload.tone)}`);
+  }
+
+  if (payload.conditions) {
+    parts.push(`User conditions: ${payload.conditions}`);
+  }
+
+  return parts.join("\n").trim();
+}
+
+function buildDeepLResponse(payload, translation) {
+  return {
+    mode: "live",
+    provider: "deepl",
+    notice: "DeepL 실시간 번역 결과입니다.",
+    headline: `${payload.targetLanguage} 번역 결과`,
+    summary: "DeepL로 원문의 의미를 보존해 번역했습니다.",
+    caution: payload.conditions
+      ? `요청 조건 "${payload.conditions}"을 함께 참고했습니다.`
+      : "상황과 조건을 더 구체적으로 입력하면 표현 조정이 더 쉬워집니다.",
+    options: [
+      {
+        label: "DeepL Translation",
+        translation,
+        bestFor: "빠르게 확인할 수 있는 정확한 1차 번역",
+        tone: getToneLabel(payload.tone),
+        rationale: "DeepL 번역 결과를 목표 언어에 맞춰 그대로 정리했습니다.",
+        recommended: true
+      }
+    ]
+  };
+}
+
+function getToneLabel(tone) {
+  const labels = {
+    friendly: "친근하게",
+    polite: "정중하게",
+    natural: "자연스럽게"
+  };
+
+  return labels[tone] || labels.polite;
+}
+
+function buildLiveFallbackResponse(payload) {
+  return {
+    ...buildDemoResponse(payload),
+    mode: "demo",
+    notice: "AI 연결에 실패하여 데모 추천 결과로 전환했습니다."
+  };
 }
 
 function buildDemoResponse(payload) {

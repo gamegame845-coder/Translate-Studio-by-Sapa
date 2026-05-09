@@ -8,6 +8,27 @@
       name="description"
       content="문맥과 상황에 맞는 번역을 추천하는 AI 번역 스튜디오, Translate Studio by Sapa."
     />
+    <link
+      rel="preload"
+      href="/fonts/Pretendard-Regular.woff"
+      as="font"
+      type="font/woff"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/Pretendard-Medium.woff"
+      as="font"
+      type="font/woff"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/Pretendard-SemiBold.woff"
+      as="font"
+      type="font/woff"
+      crossorigin
+    />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -16,9 +37,6 @@
         <a class="brand" href="#top" aria-label="Translate Studio by Sapa">
           <span class="brand-mark">
             <img src="/sapa-translation-logo.svg" alt="" />
-          </span>
-          <span class="brand-copy">
-            <strong>Translate Studio by Sapa</strong>
           </span>
         </a>
 
@@ -41,15 +59,6 @@
                 ×
               </button>
             </div>
-
-            <label class="field compact-field">
-              <span>상황 및 조건</span>
-              <textarea
-                name="conditions"
-                rows="2"
-                placeholder="반영할 상황이나 조건을 입력해 주세요."
-              ></textarea>
-            </label>
 
             <label class="field source-field">
               <span class="sr-only">번역할 문장</span>
@@ -112,7 +121,39 @@
             <div class="result-stage" id="result-stage"></div>
           </section>
         </section>
+
+        <section class="history-section" aria-labelledby="history-title">
+          <div class="history-header">
+            <div>
+              <h2 id="history-title">번역 기록</h2>
+              <p>최근 번역을 5개씩 확인할 수 있습니다.</p>
+            </div>
+            <button class="history-clear" id="history-clear-button" type="button">모든 기록 지우기</button>
+          </div>
+          <div class="history-list" id="history-list"></div>
+          <div class="history-pagination" id="history-pagination"></div>
+        </section>
       </main>
+
+      <footer class="site-footer">
+        <div class="site-footer-inner">
+          <div class="site-footer-row">
+            <div class="footer-copy">© 2026 Translate Studio by Sapa. All rights reserved.</div>
+            <div class="footer-links">
+              <a href="/privacy">개인정보처리방침</a>
+              <a href="/terms">이용약관</a>
+              <a href="mailto:sapainvest.contact@gmail.com">sapainvest.contact@gmail.com</a>
+            </div>
+          </div>
+        </div>
+        <div class="powered-by" aria-label="Powered by DeepL API and OpenAI API">
+          <span class="powered-label">Powered by</span>
+          <span class="powered-logos">
+            <img class="powered-logo powered-logo-deepl" src="/brand/deepl-official.svg" alt="DeepL" />
+            <img class="powered-logo powered-logo-openai" src="/brand/openai-official-wordmark.svg" alt="OpenAI" />
+          </span>
+        </div>
+      </footer>
     </div>
 
     <script src="/script.js"></script>
