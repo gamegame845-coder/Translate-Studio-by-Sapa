@@ -23,13 +23,14 @@ Use multiple roles or channels as comma-separated IDs:
 DISCORD_TRANSLATE_ROLE_IDS=role_id_1,role_id_2
 DISCORD_TRANSLATE_CHANNEL_IDS=channel_id_1,channel_id_2
 DISCORD_REACTION_TRANSLATION_ENABLED=true
-DISCORD_REACTION_TRANSLATION_FLAGS=
+DISCORD_TRANSLATION_MIN_SOURCE_LENGTH=4
+DISCORD_REACTION_TRANSLATION_FLAGS=🇺🇸,🇬🇧,🇨🇳,🇹🇼,🇪🇸,🇲🇽,🇫🇷,🇯🇵
 DISCORD_REACTION_REQUESTER_ROLE_REQUIRED=false
 ```
 
 The bot skips low-value reactions by default, including number-only messages, emoji-only messages, `ㅋㅋㅋㅋ`, `ㅎㅎ`, `lol`, `www`, `gg`, and similar short reactions. Set `DISCORD_SKIP_LOW_VALUE_MESSAGES=false` if you want to translate everything.
 
-React to a message written by someone without the configured role to translate it into the flag's language. For example, `🇯🇵` translates to Japanese, `🇺🇸` to American English, `🇬🇧` to British English, `🇨🇳` to simplified Chinese, and `🇹🇼` to traditional Chinese. Leave `DISCORD_REACTION_TRANSLATION_FLAGS` blank to allow every built-in flag mapping, or set a comma-separated allowlist such as `🇺🇸,🇯🇵,🇨🇳`. Set `DISCORD_REACTION_REQUESTER_ROLE_REQUIRED=true` if only users with the configured role should be allowed to request reaction translations.
+React to a message written by someone without the configured role to translate it into the flag's language. For example, `🇺🇸` translates to American English, `🇬🇧` to British English, `🇨🇳` to simplified Chinese, `🇹🇼` to traditional Chinese, and `🇯🇵` to Japanese. Leave `DISCORD_REACTION_TRANSLATION_FLAGS` blank to allow every built-in flag mapping, or set a comma-separated allowlist. The recommended cost-saving allowlist is `🇺🇸,🇬🇧,🇨🇳,🇹🇼,🇪🇸,🇲🇽,🇫🇷,🇯🇵` for English, Chinese, Spanish, French, and Japanese. Set `DISCORD_REACTION_REQUESTER_ROLE_REQUIRED=true` if only users with the configured role should be allowed to request reaction translations.
 
 Built-in reaction flags:
 
