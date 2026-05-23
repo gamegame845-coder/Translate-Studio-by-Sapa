@@ -874,6 +874,7 @@ function isLowValueReaction(value) {
 
   const reactionPatterns = [
     /^[\u314B\u314E\u3160\u315C]+$/,
+    /^[k]+$/,
     /^[w]+$/,
     /^(?:ha|he|hi|lol|lmao|rofl|ww)+$/,
     /^[x]+d+$/,
