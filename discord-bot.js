@@ -823,7 +823,11 @@ function isProbablyKorean(text) {
   const cjkCount = countMatches(withoutProtectedArtifacts, /[\u4e00-\u9fff]/g);
   const meaningfulCount = hangulCount + latinCount + japaneseCount + cjkCount;
 
-  if (hangulCount < 2 || meaningfulCount === 0) {
+  if (hangulCount >= 2) {
+    return true;
+  }
+
+  if (meaningfulCount === 0) {
     return false;
   }
 
