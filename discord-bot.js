@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 loadEnvFile();
 
@@ -208,7 +209,7 @@ async function handleMessageCreate(message) {
     return;
   }
 
-  await sendTranslationReply(message, translation);
+  await sendTranslationReply(message, translation, `auto:${message.id}:${config.deeplTargetLang}`);
 }
 
 function shouldTranslateMessage(message) {
@@ -299,7 +300,7 @@ async function handleReactionAdd(reaction) {
       return;
     }
 
-    await sendTranslationReply(messageWithGuildId, translation);
+    await sendTranslationReply(messageWithGuildId, translation, reactionKey);
     rememberProcessedReactionTranslation(reactionKey);
   } finally {
     inFlightReactionTranslationIds.delete(reactionKey);
@@ -556,7 +557,7 @@ function restoreDiscordArtifacts(text, placeholders) {
   return restored;
 }
 
-async function sendTranslationReply(message, translation) {
+async function sendTranslationReply(message, translation, dedupeKey = "") {
   const chunks = splitDiscordMessage(translation, DISCORD_MESSAGE_LIMIT);
 
   for (let index = 0; index < chunks.length; index += 1) {
@@ -567,6 +568,11 @@ async function sendTranslationReply(message, translation) {
         replied_user: false
       }
     };
+
+    if (dedupeKey) {
+      payload.nonce = buildMessageNonce(`${dedupeKey}:${index}`);
+      payload.enforce_nonce = true;
+    }
 
     if (config.suppressNotifications) {
       payload.flags = DISCORD_SUPPRESS_NOTIFICATIONS;
@@ -618,6 +624,14 @@ function splitDiscordMessage(text, maxLength) {
   }
 
   return chunks;
+}
+
+function buildMessageNonce(value) {
+  return crypto
+    .createHash("sha256")
+    .update(String(value))
+    .digest("base64url")
+    .slice(0, 24);
 }
 
 async function discordRequest(pathname, options = {}) {
