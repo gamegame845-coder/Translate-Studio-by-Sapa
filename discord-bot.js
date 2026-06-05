@@ -40,6 +40,7 @@ const DEFAULT_FLAG_TRANSLATION_TARGETS = new Map([
 const config = readConfig();
 const processedMessageIds = new Set();
 const processedReactionTranslationIds = new Set();
+const inFlightReactionTranslationIds = new Set();
 
 let socket = null;
 let heartbeatStartTimer = null;
@@ -262,44 +263,47 @@ async function handleReactionAdd(reaction) {
 
   const reactionKey = `${reaction.channel_id}:${reaction.message_id}:${target.deeplTargetLang}`;
 
-  if (processedReactionTranslationIds.has(reactionKey)) {
+  if (!tryBeginReactionTranslation(reactionKey)) {
     return;
   }
 
-  const message = await discordRequest(
-    `/channels/${reaction.channel_id}/messages/${reaction.message_id}`
-  );
+  try {
+    const message = await discordRequest(
+      `/channels/${reaction.channel_id}/messages/${reaction.message_id}`
+    );
 
-  if (!message || message.author?.bot || message.webhook_id) {
-    return;
+    if (!message || message.author?.bot || message.webhook_id) {
+      return;
+    }
+
+    const messageWithGuildId = {
+      ...message,
+      guild_id: message.guild_id || reaction.guild_id
+    };
+
+    const authorMember = await resolveMessageAuthorMember(messageWithGuildId);
+
+    if (!authorMember || memberHasWatchedRole(authorMember)) {
+      return;
+    }
+
+    const content = normalizeDiscordText(messageWithGuildId.content);
+
+    if (!content || !hasTranslatableContent(content) || isSameLanguageTarget(content, target)) {
+      return;
+    }
+
+    const translation = await translateText(content, target);
+
+    if (!translation) {
+      return;
+    }
+
+    await sendTranslationReply(messageWithGuildId, translation);
+    rememberProcessedReactionTranslation(reactionKey);
+  } finally {
+    inFlightReactionTranslationIds.delete(reactionKey);
   }
-
-  const messageWithGuildId = {
-    ...message,
-    guild_id: message.guild_id || reaction.guild_id
-  };
-
-  const authorMember = await resolveMessageAuthorMember(messageWithGuildId);
-
-  if (!authorMember || memberHasWatchedRole(authorMember)) {
-    return;
-  }
-
-  const content = normalizeDiscordText(messageWithGuildId.content);
-
-  if (!content || !hasTranslatableContent(content) || isSameLanguageTarget(content, target)) {
-    return;
-  }
-
-  rememberProcessedReactionTranslation(reactionKey);
-
-  const translation = await translateText(content, target);
-
-  if (!translation) {
-    return;
-  }
-
-  await sendTranslationReply(messageWithGuildId, translation);
 }
 
 function shouldTranslateReaction(reaction, target) {
@@ -806,6 +810,18 @@ function rememberProcessedReactionTranslation(reactionKey) {
 
   const oldest = processedReactionTranslationIds.values().next().value;
   processedReactionTranslationIds.delete(oldest);
+}
+
+function tryBeginReactionTranslation(reactionKey) {
+  if (
+    processedReactionTranslationIds.has(reactionKey) ||
+    inFlightReactionTranslationIds.has(reactionKey)
+  ) {
+    return false;
+  }
+
+  inFlightReactionTranslationIds.add(reactionKey);
+  return true;
 }
 
 function normalizeDiscordText(value) {
