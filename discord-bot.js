@@ -18,7 +18,6 @@ const DEFAULT_FLAG_TRANSLATION_TARGETS = new Map([
   ["🇫🇷", { deeplTargetLang: "FR", languageName: "French" }],
   ["🇩🇪", { deeplTargetLang: "DE", languageName: "German" }],
   ["🇪🇸", { deeplTargetLang: "ES", languageName: "Spanish" }],
-  ["🇲🇽", { deeplTargetLang: "ES", languageName: "Spanish" }],
   ["🇧🇷", { deeplTargetLang: "PT-BR", languageName: "Portuguese" }],
   ["🇵🇹", { deeplTargetLang: "PT-PT", languageName: "Portuguese" }],
   ["🇮🇹", { deeplTargetLang: "IT", languageName: "Italian" }],
