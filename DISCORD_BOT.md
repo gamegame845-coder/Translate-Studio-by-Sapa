@@ -28,7 +28,7 @@ DISCORD_REACTION_TRANSLATION_FLAGS=🇺🇸,🇬🇧,🇪🇸,🇫🇷,🇯🇵
 DISCORD_REACTION_REQUESTER_ROLE_REQUIRED=false
 ```
 
-The bot skips low-value reactions by default, including number-only messages, emoji-only messages, `ㅋㅋㅋㅋ`, `ㅎㅎ`, `lol`, `www`, `gg`, and similar short reactions. Set `DISCORD_SKIP_LOW_VALUE_MESSAGES=false` if you want to translate everything.
+The bot skips low-value reactions by default, including number-only messages, emoji-only messages, `ㅋㅋㅋㅋ`, `ㅎㅎ`, `lol`, `www`, `gg`, `why???ㅋㅋㅋ`, and similar short reactions. It also suppresses replies when the translated text is effectively identical to the source. Set `DISCORD_SKIP_LOW_VALUE_MESSAGES=false` if you want to translate everything.
 
 React to a message written by someone without the configured role to translate it into the flag's language. For example, `🇺🇸` translates to American English, `🇬🇧` to British English, `🇪🇸` to Spanish, and `🇯🇵` to Japanese. Leave `DISCORD_REACTION_TRANSLATION_FLAGS` blank to allow every built-in flag mapping, or set a comma-separated allowlist. The recommended cost-saving allowlist is `🇺🇸,🇬🇧,🇪🇸,🇫🇷,🇯🇵` for English, Spanish, French, and Japanese. Set `DISCORD_REACTION_REQUESTER_ROLE_REQUIRED=true` if only users with the configured role should be allowed to request reaction translations.
 

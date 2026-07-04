@@ -36,6 +36,27 @@ const DEFAULT_FLAG_TRANSLATION_TARGETS = new Map([
   ["🇩🇰", { deeplTargetLang: "DA", languageName: "Danish" }],
   ["🇫🇮", { deeplTargetLang: "FI", languageName: "Finnish" }]
 ]);
+const SHORT_LAUGHTER_REACTION_WORDS = new Set([
+  "bruh",
+  "hi",
+  "hello",
+  "huh",
+  "lol",
+  "lmao",
+  "nah",
+  "no",
+  "nope",
+  "ok",
+  "okay",
+  "omg",
+  "what",
+  "why",
+  "wow",
+  "wtf",
+  "yeah",
+  "yep",
+  "yes"
+]);
 
 const config = readConfig();
 const processedMessageIds = new Set();
@@ -199,12 +220,13 @@ async function handleMessageCreate(message) {
 
   rememberProcessedMessage(message.id);
 
-  const translation = await translateText(message.content, {
+  const content = normalizeDiscordText(message.content);
+  const translation = await translateText(content, {
     deeplTargetLang: config.deeplTargetLang,
     languageName: "Korean"
   });
 
-  if (!translation) {
+  if (!isMeaningfulTranslation(content, translation)) {
     return;
   }
 
@@ -295,7 +317,8 @@ async function handleReactionAdd(reaction) {
 
     const translation = await translateText(content, target);
 
-    if (!translation) {
+    if (!isMeaningfulTranslation(content, translation)) {
+      rememberProcessedReactionTranslation(reactionKey);
       return;
     }
 
@@ -510,6 +533,19 @@ function extractOpenAIText(data) {
 function finalizeTranslation(text, placeholders) {
   const restored = restoreDiscordArtifacts(cleanProviderText(text), placeholders);
   return normalizeDiscordText(restored);
+}
+
+function isMeaningfulTranslation(sourceText, translationText) {
+  const source = normalizeComparableTranslation(sourceText);
+  const translation = normalizeComparableTranslation(translationText);
+  return Boolean(translation) && source !== translation;
+}
+
+function normalizeComparableTranslation(value) {
+  return normalizeDiscordText(value)
+    .normalize("NFKC")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
 }
 
 function cleanProviderText(text) {
@@ -911,7 +947,19 @@ function isLowValueReaction(value) {
     /^ez+$/
   ];
 
-  return reactionPatterns.some((pattern) => pattern.test(value));
+  return (
+    reactionPatterns.some((pattern) => pattern.test(value)) ||
+    isShortKoreanLaughterReaction(value)
+  );
+}
+
+function isShortKoreanLaughterReaction(value) {
+  if (!/[\u314B\u314E\u3160\u315C]/.test(value)) {
+    return false;
+  }
+
+  const withoutLaughter = value.replace(/[\u314B\u314E\u3160\u315C]+/g, "");
+  return !withoutLaughter || SHORT_LAUGHTER_REACTION_WORDS.has(withoutLaughter);
 }
 
 function removeProtectedArtifacts(text) {
@@ -1101,6 +1149,7 @@ module.exports = {
   getLanguageNameForTargetLang,
   getReactionTranslationTarget,
   hasTranslatableContent,
+  isMeaningfulTranslation,
   isProbablyKorean,
   protectDiscordArtifacts,
   reactionEmojiMatches,
