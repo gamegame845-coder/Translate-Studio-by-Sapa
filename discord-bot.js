@@ -10,6 +10,33 @@ const GATEWAY_INTENTS = 1 | 512 | 1024 | 32768;
 const DISCORD_SUPPRESS_NOTIFICATIONS = 1 << 12;
 const DISCORD_MESSAGE_LIMIT = 2000;
 const pidFile = path.join(__dirname, "discord-bot.pid");
+const LANGUAGE_NAMES = new Map([
+  ["AR", "Arabic"],
+  ["DA", "Danish"],
+  ["DE", "German"],
+  ["EN", "English"],
+  ["EN-GB", "English"],
+  ["EN-US", "English"],
+  ["ES", "Spanish"],
+  ["FI", "Finnish"],
+  ["FR", "French"],
+  ["HI", "Hindi"],
+  ["ID", "Indonesian"],
+  ["IT", "Italian"],
+  ["JA", "Japanese"],
+  ["KO", "Korean"],
+  ["NB", "Norwegian"],
+  ["NL", "Dutch"],
+  ["PL", "Polish"],
+  ["PT-BR", "Portuguese"],
+  ["PT-PT", "Portuguese"],
+  ["RU", "Russian"],
+  ["SV", "Swedish"],
+  ["TH", "Thai"],
+  ["TR", "Turkish"],
+  ["UK", "Ukrainian"],
+  ["VI", "Vietnamese"]
+]);
 const DEFAULT_FLAG_TRANSLATION_TARGETS = new Map([
   ["🇺🇸", { deeplTargetLang: "EN-US", languageName: "English" }],
   ["🇬🇧", { deeplTargetLang: "EN-GB", languageName: "English" }],
@@ -89,7 +116,16 @@ async function startBot() {
   validateConfig(config);
   writePidFile();
   console.log("Starting Discord Korean auto-translation bot...");
-  console.log(`Watching role IDs: ${Array.from(config.roleIds).join(", ")}`);
+
+  if (config.roleIds.size) {
+    console.log(`Watching role IDs: ${Array.from(config.roleIds).join(", ")}`);
+  }
+
+  if (config.announcementRoutes.size) {
+    const routeCount = Array.from(config.announcementRoutes.values())
+      .reduce((total, targets) => total + targets.length, 0);
+    console.log(`Announcement translation routes: ${routeCount}`);
+  }
 
   if (config.channelIds.size) {
     console.log(`Limited to channel IDs: ${Array.from(config.channelIds).join(", ")}`);
@@ -214,6 +250,10 @@ function handleDispatch(eventName, data) {
 }
 
 async function handleMessageCreate(message) {
+  if (await handleAnnouncementMessage(message)) {
+    return;
+  }
+
   if (!shouldTranslateMessage(message)) {
     return;
   }
@@ -231,6 +271,86 @@ async function handleMessageCreate(message) {
   }
 
   await sendTranslationReply(message, translation, `auto:${message.id}:${config.deeplTargetLang}`);
+}
+
+async function handleAnnouncementMessage(message) {
+  const targets = config.announcementRoutes.get(message?.channel_id);
+
+  if (!targets || !shouldRelayAnnouncement(message)) {
+    return false;
+  }
+
+  rememberProcessedMessage(message.id);
+
+  const sourceText = normalizeDiscordText(message.content);
+  const attachmentUrls = getAnnouncementAttachmentUrls(message, sourceText);
+
+  if (!sourceText && !attachmentUrls.length) {
+    return true;
+  }
+
+  const results = await Promise.allSettled(
+    targets.map(async (target) => {
+      let translatedText = sourceText;
+
+      if (sourceText && hasTranslatableContent(sourceText)) {
+        const candidate = await translateText(sourceText, target);
+        translatedText = candidate || sourceText;
+      }
+
+      const content = buildAnnouncementContent(translatedText, attachmentUrls);
+      await sendAnnouncementPost(
+        target.channelId,
+        content,
+        `announcement:${message.id}:${target.channelId}:${target.deeplTargetLang}`
+      );
+    })
+  );
+
+  const failures = results
+    .map((result, index) => ({ result, target: targets[index] }))
+    .filter(({ result }) => result.status === "rejected");
+
+  if (failures.length) {
+    const details = failures
+      .map(({ result, target }) => `${target.languageName} (${target.channelId}): ${result.reason?.message || result.reason}`)
+      .join(" | ");
+    throw new Error(`Announcement translation failed for ${failures.length} route(s). ${details}`);
+  }
+
+  return true;
+}
+
+function shouldRelayAnnouncement(message) {
+  if (!message || !message.guild_id || !message.channel_id || !message.id) {
+    return false;
+  }
+
+  if (processedMessageIds.has(message.id)) {
+    return false;
+  }
+
+  return !message.webhook_id && !message.author?.bot;
+}
+
+function getAnnouncementAttachmentUrls(message, sourceText = "") {
+  const urls = [];
+
+  for (const attachment of message?.attachments || []) {
+    const url = attachment?.url || attachment?.proxy_url;
+
+    if (url && !sourceText.includes(url) && !urls.includes(url)) {
+      urls.push(url);
+    }
+  }
+
+  return urls;
+}
+
+function buildAnnouncementContent(translatedText, attachmentUrls = []) {
+  return [normalizeDiscordText(translatedText), ...attachmentUrls]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function shouldTranslateMessage(message) {
@@ -629,6 +749,30 @@ async function sendTranslationReply(message, translation, dedupeKey = "") {
   }
 }
 
+async function sendAnnouncementPost(targetChannelId, content, dedupeKey) {
+  const chunks = splitDiscordMessage(content, DISCORD_MESSAGE_LIMIT);
+
+  for (let index = 0; index < chunks.length; index += 1) {
+    const payload = {
+      content: chunks[index],
+      allowed_mentions: {
+        parse: []
+      },
+      nonce: buildMessageNonce(`${dedupeKey}:${index}`),
+      enforce_nonce: true
+    };
+
+    if (config.suppressAnnouncementNotifications) {
+      payload.flags = DISCORD_SUPPRESS_NOTIFICATIONS;
+    }
+
+    await discordRequest(`/channels/${targetChannelId}/messages`, {
+      method: "POST",
+      body: payload
+    });
+  }
+}
+
 function splitDiscordMessage(text, maxLength) {
   const normalized = normalizeDiscordText(text);
 
@@ -1002,6 +1146,11 @@ function readConfig() {
     ),
     reactionTranslationFlags: parseValueSet(process.env.DISCORD_REACTION_TRANSLATION_FLAGS || ""),
     suppressNotifications: readBoolean(process.env.DISCORD_SUPPRESS_TRANSLATION_NOTIFICATIONS, true),
+    announcementRoutes: parseAnnouncementRoutes(process.env.DISCORD_ANNOUNCEMENT_ROUTES || ""),
+    suppressAnnouncementNotifications: readBoolean(
+      process.env.DISCORD_SUPPRESS_ANNOUNCEMENT_NOTIFICATIONS,
+      false
+    ),
     processedMessageCacheSize: Number(process.env.DISCORD_PROCESSED_CACHE_SIZE || 500)
   };
 }
@@ -1011,8 +1160,10 @@ function validateConfig(values) {
     throw new Error("DISCORD_BOT_TOKEN is required.");
   }
 
-  if (!values.roleIds.size) {
-    throw new Error("DISCORD_TRANSLATE_ROLE_IDS is required. Add one or more Discord role IDs.");
+  if (!values.roleIds.size && !values.announcementRoutes.size) {
+    throw new Error(
+      "Configure DISCORD_TRANSLATE_ROLE_IDS, DISCORD_ANNOUNCEMENT_ROUTES, or both."
+    );
   }
 
   if (!values.deeplApiKey && !values.openaiApiKey) {
@@ -1033,28 +1184,79 @@ function parseValueSet(value) {
   );
 }
 
+function parseAnnouncementRoutes(value) {
+  const routes = new Map();
+  const groups = String(value || "")
+    .split(";")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  for (const group of groups) {
+    const separatorIndex = group.indexOf(">");
+
+    if (separatorIndex <= 0 || separatorIndex === group.length - 1) {
+      throw new Error(
+        `Invalid DISCORD_ANNOUNCEMENT_ROUTES entry "${group}". Expected source>LANG:target.`
+      );
+    }
+
+    const sourceChannelId = group.slice(0, separatorIndex).trim();
+    const targetEntries = group.slice(separatorIndex + 1).split(",");
+
+    validateDiscordChannelId(sourceChannelId, "source");
+
+    const targets = routes.get(sourceChannelId) || [];
+
+    for (const rawTarget of targetEntries) {
+      const targetEntry = rawTarget.trim();
+      const targetSeparatorIndex = targetEntry.indexOf(":");
+
+      if (targetSeparatorIndex <= 0 || targetSeparatorIndex === targetEntry.length - 1) {
+        throw new Error(
+          `Invalid announcement target "${targetEntry}". Expected LANG:target_channel_id.`
+        );
+      }
+
+      const deeplTargetLang = targetEntry
+        .slice(0, targetSeparatorIndex)
+        .trim()
+        .toUpperCase();
+      const channelId = targetEntry.slice(targetSeparatorIndex + 1).trim();
+
+      if (!LANGUAGE_NAMES.has(deeplTargetLang)) {
+        throw new Error(`Unsupported announcement target language "${deeplTargetLang}".`);
+      }
+
+      validateDiscordChannelId(channelId, "target");
+
+      if (channelId === sourceChannelId) {
+        throw new Error("An announcement source channel cannot also be its target channel.");
+      }
+
+      if (!targets.some((target) => target.channelId === channelId)) {
+        targets.push({
+          channelId,
+          deeplTargetLang,
+          languageName: LANGUAGE_NAMES.get(deeplTargetLang)
+        });
+      }
+    }
+
+    routes.set(sourceChannelId, targets);
+  }
+
+  return routes;
+}
+
+function validateDiscordChannelId(channelId, kind) {
+  if (!/^\d{5,25}$/.test(channelId)) {
+    throw new Error(`Invalid announcement ${kind} channel ID "${channelId}".`);
+  }
+}
+
 function getLanguageNameForTargetLang(targetLang) {
   const normalized = String(targetLang || "").trim().toUpperCase();
-  const languageNames = {
-    "EN": "English",
-    "EN-GB": "English",
-    "EN-US": "English",
-    "JA": "Japanese",
-    "KO": "Korean",
-    "DE": "German",
-    "ES": "Spanish",
-    "FR": "French",
-    "ID": "Indonesian",
-    "IT": "Italian",
-    "PT-BR": "Portuguese",
-    "PT-PT": "Portuguese",
-    "RU": "Russian",
-    "TH": "Thai",
-    "TR": "Turkish",
-    "VI": "Vietnamese"
-  };
-
-  return languageNames[normalized] || "English";
+  return LANGUAGE_NAMES.get(normalized) || "English";
 }
 
 function inferDeepLBaseUrl(apiKey) {
@@ -1144,13 +1346,16 @@ function stripWrappingQuotes(value) {
 }
 
 module.exports = {
+  buildAnnouncementContent,
   cleanProviderText,
   finalizeTranslation,
+  getAnnouncementAttachmentUrls,
   getLanguageNameForTargetLang,
   getReactionTranslationTarget,
   hasTranslatableContent,
   isMeaningfulTranslation,
   isProbablyKorean,
+  parseAnnouncementRoutes,
   protectDiscordArtifacts,
   reactionEmojiMatches,
   restoreDiscordArtifacts,

@@ -2,6 +2,8 @@
 
 This bot listens for new Discord messages from members who have a configured role. It translates non-Korean messages into natural Korean and posts the translation as a reply with no prefix label.
 
+It can also translate a Korean source announcement into dedicated English and Japanese announcement channels. The same routing format supports regular notices and tournament notices.
+
 ## Environment Variables
 
 Add these to `.env`:
@@ -27,6 +29,30 @@ DISCORD_TRANSLATION_MIN_SOURCE_LENGTH=4
 DISCORD_REACTION_TRANSLATION_FLAGS=🇺🇸,🇬🇧,🇪🇸,🇫🇷,🇯🇵
 DISCORD_REACTION_REQUESTER_ROLE_REQUIRED=false
 ```
+
+### Announcement channel routing
+
+Configure one source channel followed by one or more `language:target channel` pairs:
+
+```env
+DISCORD_ANNOUNCEMENT_ROUTES=korean_notice_channel_id>EN-US:english_notice_channel_id,JA:japanese_notice_channel_id
+DISCORD_SUPPRESS_ANNOUNCEMENT_NOTIFICATIONS=false
+```
+
+Use a semicolon to add a separate tournament announcement route:
+
+```env
+DISCORD_ANNOUNCEMENT_ROUTES=korean_notice_id>EN-US:english_notice_id,JA:japanese_notice_id;korean_tournament_id>EN-US:english_tournament_id,JA:japanese_tournament_id
+```
+
+When a human posts in either Korean source channel, the bot:
+
+1. Translates the message with the existing DeepL-first, OpenAI-fallback pipeline.
+2. Posts clean translated text to each target channel without a language label.
+3. Appends original Discord attachment URLs so images and files remain available.
+4. Uses a deterministic Discord nonce to avoid duplicate target posts after retries.
+
+The bot does not create or assign language roles. Use the server's existing `foreigner` role and Discord channel permissions to show English/Japanese channels only to the intended members. The bot needs `View Channel`, `Send Messages`, and `Read Message History` in every configured source and target channel.
 
 The bot skips low-value reactions by default, including number-only messages, emoji-only messages, `ㅋㅋㅋㅋ`, `ㅎㅎ`, `lol`, `www`, `gg`, `why???ㅋㅋㅋ`, and similar short reactions. It also suppresses replies when the translated text is effectively identical to the source. Set `DISCORD_SKIP_LOW_VALUE_MESSAGES=false` if you want to translate everything.
 
