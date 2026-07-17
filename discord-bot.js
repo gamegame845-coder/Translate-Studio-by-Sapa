@@ -381,7 +381,7 @@ function shouldTranslateMessage(message) {
 
   const content = normalizeDiscordText(message.content);
 
-  if (!content || content.length < config.minSourceLength) {
+  if (!content || !meetsMinimumSourceLength(content, config.minSourceLength)) {
     return false;
   }
 
@@ -1026,6 +1026,17 @@ function normalizeDiscordText(value) {
   return String(value || "").replace(/\r\n/g, "\n").trim();
 }
 
+function meetsMinimumSourceLength(text, minimumLength) {
+  const normalized = normalizeDiscordText(text);
+
+  if (normalized.length >= minimumLength) {
+    return true;
+  }
+
+  const cjkCount = countMatches(removeProtectedArtifacts(normalized), /[\u4e00-\u9fff]/g);
+  return cjkCount >= 2;
+}
+
 function isProbablyKorean(text) {
   const withoutProtectedArtifacts = removeProtectedArtifacts(text);
 
@@ -1360,6 +1371,7 @@ module.exports = {
   hasTranslatableContent,
   isMeaningfulTranslation,
   isProbablyKorean,
+  meetsMinimumSourceLength,
   parseAnnouncementRoutes,
   protectDiscordArtifacts,
   reactionEmojiMatches,

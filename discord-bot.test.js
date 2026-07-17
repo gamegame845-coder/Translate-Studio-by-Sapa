@@ -4,8 +4,17 @@ const assert = require("node:assert/strict");
 const {
   buildAnnouncementContent,
   getAnnouncementAttachmentUrls,
+  meetsMinimumSourceLength,
   parseAnnouncementRoutes
 } = require("./discord-bot");
+
+test("Chinese messages can be auto-translated from two characters", () => {
+  assert.equal(meetsMinimumSourceLength("\u4f60\u597d", 4), true);
+  assert.equal(meetsMinimumSourceLength("\u8b1d\u8b1d", 4), true);
+  assert.equal(meetsMinimumSourceLength("\u4f60", 4), false);
+  assert.equal(meetsMinimumSourceLength("ok", 4), false);
+  assert.equal(meetsMinimumSourceLength("test", 4), true);
+});
 
 test("announcement routes support multiple languages and source channels", () => {
   const routes = parseAnnouncementRoutes(

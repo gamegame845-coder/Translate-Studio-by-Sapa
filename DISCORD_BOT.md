@@ -30,6 +30,8 @@ DISCORD_REACTION_TRANSLATION_FLAGS=🇺🇸,🇬🇧,🇨🇳,🇹🇼,🇪🇸,
 DISCORD_REACTION_REQUESTER_ROLE_REQUIRED=false
 ```
 
+`DISCORD_TRANSLATION_MIN_SOURCE_LENGTH` applies to ordinary messages. Messages containing at least two CJK ideographs, including simplified and traditional Chinese, are eligible for automatic translation even when this value is higher than `2`.
+
 ### Announcement channel routing
 
 Configure one source channel followed by one or more `language:target channel` pairs:
